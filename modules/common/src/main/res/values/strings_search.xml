@@ -48,4 +48,12 @@
     <string name="youtube_creator_choose_title">选择 YouTube 创作者</string>
     <string name="youtube_creator_not_available">这首歌没有可打开的 YouTube 创作者信息</string>
     <string name="youtube_creator_open_failed">无法打开 YouTube 创作者主页：%s</string>
+    <string name="explore_recognition_action">听歌识曲</string>
+    <string name="explore_recognition_listening">正在聆听…把手机靠近音源</string>
+    <string name="explore_recognition_result_title">你可能想找</string>
+    <string name="explore_recognition_no_result">没听出来，靠近音源再试一次</string>
+    <string name="explore_recognition_failed">识曲失败：%1$s</string>
+    <string name="explore_recognition_permission_denied">需要麦克风权限才能听歌识曲</string>
+    <string name="explore_recognition_play_all">播放全部</string>
+    <string name="explore_recognition_timeout">识别超时，请重试</string>
 </resources>

@@ -140,6 +140,11 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // 本地自建行：与已安装的官方 release 签名不同，需独立 applicationId 才能共存
+            if (project.hasProperty("localBuild")) {
+                applicationIdSuffix = ".local"
+                versionNameSuffix = "-local"
+            }
             if (!buildAllReleaseAbis) {
                 ndk {
                     // Regular release stays lean; manual release can opt into all ABI splits.
