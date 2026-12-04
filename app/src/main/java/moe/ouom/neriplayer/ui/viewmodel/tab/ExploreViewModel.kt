@@ -33,6 +33,9 @@ import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -69,6 +72,7 @@ import moe.ouom.neriplayer.platform.bilibili.api.client.BiliClient
 import moe.ouom.neriplayer.platform.netease.api.client.NeteaseClient
 import moe.ouom.neriplayer.platform.netease.auth.NeteaseCookieRepository
 import moe.ouom.neriplayer.platform.netease.mapping.parseNeteaseSongDetail
+import moe.ouom.neriplayer.platform.netease.api.recognition.NeteaseSongRecognizer
 import moe.ouom.neriplayer.platform.youtube.config.YouTubeFeatureGate
 import moe.ouom.neriplayer.platform.youtube.api.transport.buildYouTubeMusicMediaUri
 import moe.ouom.neriplayer.platform.youtube.api.transport.stableYouTubeMusicId
@@ -78,6 +82,9 @@ import moe.ouom.neriplayer.util.search.searchValues
 import org.json.JSONObject
 
 private const val TAG = "NERI-ExploreVM"
+
+/** 识曲全链路硬上限：采样率探测最坏 ~24s + 指纹 30s + 匹配与详情，正常 <15s 完成 */
+private const val RECOGNIZE_TIMEOUT_MS = 90_000L
 private const val NETEASE_SEARCH_PAGE_SIZE = 30
 private const val BILI_RESOURCE_TYPE_COLLECTION = 21
 
@@ -238,7 +245,8 @@ data class ExploreUiState(
     val isNeteaseLoggedIn: Boolean = false,
     val ytMusicPlaylists: List<YouTubeMusicPlaylist> = emptyList(),
     val ytMusicPlaylistsLoading: Boolean = false,
-    val ytMusicPlaylistsError: UiText? = null
+    val ytMusicPlaylistsError: UiText? = null,
+    val recognition: ExploreRecognitionState = ExploreRecognitionState()
 )
 
 internal fun isNeteaseExploreSearchAvailable(authState: SavedCookieAuthState): Boolean {
@@ -521,6 +529,100 @@ class ExploreViewModel @JvmOverloads constructor(
             searchKeyword = "",
             searchDisplayQuery = ""
         )
+    }
+
+    private var recognizeJob: Job? = null
+    private val recognizer by lazy { NeteaseSongRecognizer(app, neteaseClient) }
+
+    /**
+     * 听歌识曲入口。
+     *
+     * 结果只写入独立的 [ExploreUiState.recognition] 状态并用底部弹层展示：搜索页结果区
+     * 由外部 hoist 的 searchQuery 防抖驱动（LaunchedEffect 会周期性调用 [search] 覆盖
+     * searchItems），把识曲结果塞进搜索管线会被它冲掉，因此两套状态刻意分离。
+     */
+    fun recognize() {
+        if (_uiState.value.recognition.inProgress) return
+        NPLogger.d(TAG, "recognize start (mic)")
+        recognizeJob?.cancel()
+        _uiState.value = _uiState.value.copy(
+            recognition = ExploreRecognitionState(phase = RecognitionPhase.Recording),
+        )
+        recognizeJob = viewModelScope.launch {
+            val matched = try {
+                withTimeout(RECOGNIZE_TIMEOUT_MS.milliseconds) {
+                    recognizer.recognizeFromMicrophone()
+                }
+            } catch (e: TimeoutCancellationException) {
+                // 注意：TimeoutCancellationException 是 CancellationException 子类，
+                // 必须先于下面的分支捕获，否则超时会被静默吞掉（转圈消失但无报错）。
+                NPLogger.e(TAG, "recognize timed out", e)
+                _uiState.value = _uiState.value.copy(
+                    recognition = ExploreRecognitionState(
+                        phase = RecognitionPhase.Done,
+                        error = app.getString(
+                            CoreCommonR.string.explore_recognition_failed,
+                            app.getString(CoreCommonR.string.explore_recognition_timeout),
+                        ),
+                    ),
+                )
+                return@launch
+            } catch (e: CancellationException) {
+                _uiState.value = _uiState.value.copy(recognition = ExploreRecognitionState())
+                throw e
+            } catch (e: Exception) {
+                NPLogger.e(TAG, "recognize failed", e)
+                _uiState.value = _uiState.value.copy(
+                    recognition = ExploreRecognitionState(
+                        phase = RecognitionPhase.Done,
+                        error = app.getString(
+                            CoreCommonR.string.explore_recognition_failed,
+                            e.message ?: app.getString(CoreCommonR.string.github_sync_failed_message),
+                        ),
+                    ),
+                )
+                return@launch
+            }
+            // 逐条换 SongItem：单条失败（灰歌/下架）跳过，不影响其余结果
+            val songs = withContext(Dispatchers.IO) {
+                matched.take(5).mapNotNull { song ->
+                    runCatching { fetchLinkedNeteaseSong(song.songId) }.getOrNull()
+                }
+            }
+            _uiState.value = _uiState.value.copy(
+                recognition = ExploreRecognitionState(
+                    phase = RecognitionPhase.Done,
+                    songs = songs,
+                    error = if (songs.isEmpty()) {
+                        app.getString(CoreCommonR.string.explore_recognition_no_result)
+                    } else {
+                        null
+                    },
+                ),
+            )
+        }
+    }
+
+    fun cancelRecognition() {
+        recognizeJob?.cancel()
+        recognizeJob = null
+        _uiState.value = _uiState.value.copy(recognition = ExploreRecognitionState())
+    }
+
+    fun recognizePermissionDenied() {
+        _uiState.value = _uiState.value.copy(
+            recognition = ExploreRecognitionState(
+                phase = RecognitionPhase.Done,
+                error = app.getString(CoreCommonR.string.explore_recognition_permission_denied),
+            ),
+        )
+    }
+
+    /** 关闭识曲弹层；进行中不允许误关（录音协程还在跑） */
+    fun dismissRecognition() {
+        if (_uiState.value.recognition.inProgress) return
+        recognizeJob?.cancel()
+        _uiState.value = _uiState.value.copy(recognition = ExploreRecognitionState())
     }
 
     /** 统一搜索入口 */

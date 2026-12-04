@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<!--
+  NeriPlayer 听歌识曲 · 音频指纹引擎载体页
+
+  由 NeteaseAudioFingerprinter 在一次性离屏 WebView 中加载（file:///android_asset/...），
+  blockNetworkLoads=true，除同目录本地脚本外不发任何请求。
+
+  依赖同目录文件（来源见 README）:
+    afp.wasm.js —— 网易官方 afp.wasm 的 base64 常量（顶层 const WASM_BINARY）
+    afp.js      —— Emscripten 胶水，自带 globalThis.b64encode/b64decode，
+                   并暴露全局 GenerateFP(Float32Array) -> Promise<string>
+
+  ⚠ 这两个文件是普通脚本（CommonJS 风格，浏览器里走 global 分支），
+     不是 ES module，因此不能用 import()；加载顺序必须 wasm 先、afp.js 后。
+     结构与开源实现（ljyh223/Mei 的 assets/audio_match/index.html）保持一致。
+-->
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <title>NeriPlayer Audio Fingerprint</title>
+</head>
+<body>
+  <script>
+    // 诊断信标（放在引擎脚本之前）：资源加载失败 / 未捕获异常 / Promise 拒绝
+    // 全部转发给宿主，杜绝"静默超时"。console.* 由宿主 WebChromeClient 落 logcat。
+    (function () {
+      function toHost(tag, message) {
+        try {
+          if (window.NeriAudioFP) window.NeriAudioFP.onError(tag + ': ' + String(message));
+        } catch (e) { /* 宿主已销毁 */ }
+      }
+      window.addEventListener('error', function (e) {
+        // 资源 404 时 e.message 为空，用 src 定位是哪个脚本没加载进来
+        toHost('page-error', e.message || (e.target && (e.target.src || e.target.id)) || 'unknown');
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) {
+        toHost('page-reject', (e.reason && (e.reason.message || e.reason)) || e.reason);
+      });
+    })();
+  </script>
+  <script src="afp.wasm.js"></script>
+  <script src="afp.js"></script>
+  <script>
+    (function () {
+      var bridge = function () { return window.NeriAudioFP; };
+
+      function reportError(message) {
+        var api = bridge();
+        if (api) api.onError(String(message));
+      }
+
+      // 宿主通过 evaluateJavascript 调用；入参是 little-endian float32 PCM 的 base64。
+      window.neriGenerateAudioFP = function (base64Pcm) {
+        try {
+          var binary = atob(base64Pcm);
+          var bytes = new Uint8Array(binary.length);
+          for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          var samples = new Float32Array(bytes.buffer);
+          if (samples.length === 0) { reportError('empty pcm'); return; }
+
+          // GenerateFP 内部会轮询等待 wasm 就绪，宿主无需额外等待逻辑；
+          // wasm 始终加载失败时由宿主 30s 超时兜底。
+          GenerateFP(samples)
+            .then(function (fingerprint) {
+              var api = bridge();
+              if (!api) { reportError('bridge missing'); return; }
+              if (typeof fingerprint !== 'string' || fingerprint.length === 0) {
+                api.onError('empty fingerprint');
+              } else {
+                api.onResult(fingerprint);
+              }
+            })
+            .catch(function (error) { reportError(error); });
+        } catch (error) {
+          reportError(error);
+        }
+      };
+
+      // 经典脚本按序求值：走到这里时 afp.js 已执行完，GenerateFP 必然可用。
+      // 尽早告诉宿主引擎就绪（比 onPageFinished 更精确），宿主仍保留后者兜底。
+      var api = bridge();
+      if (api && typeof GenerateFP === 'function' && typeof api.onPageReady === 'function') {
+        api.onPageReady();
+      }
+    })();
+  </script>
+</body>
+</html>

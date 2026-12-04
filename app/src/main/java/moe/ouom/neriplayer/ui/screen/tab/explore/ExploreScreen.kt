@@ -44,8 +44,12 @@ import moe.ouom.neriplayer.ui.theme.NeriDesign
 import moe.ouom.neriplayer.ui.screen.playlist.rememberFavoriteSongLookup
 import moe.ouom.neriplayer.data.identity.stableKey
 import moe.ouom.neriplayer.data.sync.mapping.toSongItem
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -102,6 +106,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -156,6 +161,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -541,6 +547,28 @@ fun ExploreScreen(
     val miniPlayerHeight = LocalMiniPlayerHeight.current
     val snackbarHostState = remember { SnackbarHostState() }
     val songActionHandlers = rememberExploreSongActionHandlers(repo, snackbarHostState, localPlaylistsReady)
+    val recognitionSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    // 听歌识曲：麦克风是敏感权限，参照 NowPlayingScreen 的封面下载授权写法
+    val microphonePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) vm.recognize() else vm.recognizePermissionDenied()
+    }
+    val requestRecognition: () -> Unit = {
+        if (ui.recognition.inProgress) {
+            vm.cancelRecognition()
+        } else if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            vm.recognize()
+        } else {
+            microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
     val windowWidthDp = currentWindowWidthDp()
     val isTabletLayout = windowWidthDp >= 720.dp
     val searchPanelHorizontalPadding = if (isTabletLayout) 28.dp else 16.dp
@@ -881,11 +909,31 @@ fun ExploreScreen(
                         colors = neriSearchFieldColors(),
                         leadingIcon = { Icon(Icons.Default.Search, stringResource(CoreCommonR.string.action_search)) },
                         trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                HapticIconButton(onClick = {
-                                    onSearchQueryChange("")
-                                    vm.search("")
-                                }) { Icon(Icons.Default.Clear, stringResource(CoreCommonR.string.cd_clear)) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (searchQuery.isNotEmpty()) {
+                                    HapticIconButton(onClick = {
+                                        onSearchQueryChange("")
+                                        vm.search("")
+                                    }) { Icon(Icons.Default.Clear, stringResource(CoreCommonR.string.cd_clear)) }
+                                }
+                                HapticIconButton(
+                                    onClick = requestRecognition,
+                                    modifier = Modifier.testTag(EXPLORE_RECOGNIZE_BUTTON_TAG),
+                                ) {
+                                    if (ui.recognition.inProgress) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Mic,
+                                            contentDescription = stringResource(
+                                                CoreCommonR.string.explore_recognition_action
+                                            ),
+                                        )
+                                    }
+                                }
                             }
                         },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -1421,6 +1469,82 @@ fun ExploreScreen(
             }
         )
     }
+
+    if (ui.recognition.visible) {
+        val recognizedSongs = ui.recognition.songs
+        ModalBottomSheet(
+            onDismissRequest = vm::dismissRecognition,
+            sheetState = recognitionSheetState,
+        ) {
+            Column(Modifier.bottomSheetScrollGuard().padding(bottom = 12.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(CoreCommonR.string.explore_recognition_result_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (recognizedSongs.isNotEmpty()) {
+                        HapticTextButton(onClick = {
+                            onSongClick(recognizedSongs, 0)
+                            vm.dismissRecognition()
+                        }) {
+                            Text(stringResource(CoreCommonR.string.explore_recognition_play_all))
+                        }
+                    }
+                }
+                HorizontalDivider()
+                if (recognizedSongs.isEmpty()) {
+                    Text(
+                        text = ui.recognition.error
+                            ?: stringResource(CoreCommonR.string.explore_recognition_no_result),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
+                    )
+                    HapticTextButton(
+                        onClick = requestRecognition,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    ) {
+                        Text(stringResource(CoreCommonR.string.explore_recognition_action))
+                    }
+                } else {
+                    LazyColumn {
+                        itemsIndexed(
+                            items = recognizedSongs,
+                            key = { _, song -> song.stableKey() },
+                        ) { index, song ->
+                            val isFavoriteSong = favoriteSongLookup.contains(song)
+                            SongRow(
+                                state = ExploreSongRowState(
+                                    index = index + 1,
+                                    song = song,
+                                    isFavorite = isFavoriteSong,
+                                    favoriteActionEnabled = localPlaylistsReady,
+                                    offlineMode = offlineMode,
+                                ),
+                                actions = ExploreSongRowActions(
+                                    onClick = { onSongClick(recognizedSongs, index) },
+                                    onPlayNow = { onSongPlayPreservingQueue(song) },
+                                    onPlayNext = { onSongPlayNext(song) },
+                                    onAddToQueueEnd = { onSongAddToQueueEnd(song) },
+                                    onDownload = { songActionHandlers.download(song) },
+                                    onToggleFavorite = { songActionHandlers.toggleFavorite(song) },
+                                    onCopyInfo = { songActionHandlers.copyInfo(song) },
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** 输入框有字或正在输入时才算进入搜索态 */
@@ -1885,6 +2009,7 @@ private const val EXPLORE_SEARCH_TYPE_BAR_EXIT_DURATION_MS = 140
 private const val EXPLORE_SEARCH_TYPE_BAR_SIZE_DURATION_MS = 220
 private const val EXPLORE_SEARCH_TYPE_BAR_SLIDE_DIVISOR = 5
 internal const val EXPLORE_SEARCH_TYPE_BAR_CONTAINER_TAG = "explore_search_type_bar"
+internal const val EXPLORE_RECOGNIZE_BUTTON_TAG = "explore_recognize_button"
 internal const val EXPLORE_NETEASE_SEARCH_TYPE_BAR_TAG = "explore_netease_search_type_bar"
 internal const val EXPLORE_BILIBILI_SEARCH_TYPE_BAR_TAG = "explore_bilibili_search_type_bar"
 internal const val EXPLORE_YOUTUBE_SEARCH_TYPE_BAR_TAG = "explore_youtube_search_type_bar"
