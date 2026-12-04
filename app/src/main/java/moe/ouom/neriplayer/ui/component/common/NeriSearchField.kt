@@ -1,5 +1,6 @@
 package moe.ouom.neriplayer.ui.component.common
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -9,6 +10,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -32,10 +34,11 @@ internal fun NeriSearchField(
     placeholder: String,
     modifier: Modifier = Modifier,
     onClear: () -> Unit = { onQueryChange("") },
-    onSearch: (() -> Unit)? = null
+    onSearch: (() -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null
 ) {
     if (NeriDesign.isClean) {
-        CleanSearchField(query, onQueryChange, placeholder, modifier, onClear, onSearch)
+        CleanSearchField(query, onQueryChange, placeholder, modifier, onClear, onSearch, trailingContent)
         return
     }
     val focusManager = LocalFocusManager.current
@@ -46,10 +49,15 @@ internal fun NeriSearchField(
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-            trailingIcon = if (query.isEmpty()) null else {
+            trailingIcon = if (query.isEmpty() && trailingContent == null) null else {
                 {
-                    IconButton(onClick = onClear) {
-                        Icon(Icons.Rounded.Close, contentDescription = stringResource(CoreCommonR.string.action_clear))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = onClear) {
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(CoreCommonR.string.action_clear))
+                            }
+                        }
+                        trailingContent?.invoke()
                     }
                 }
             },

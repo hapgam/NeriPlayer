@@ -57,7 +57,8 @@ fun CleanSearchField(
     placeholder: String,
     modifier: Modifier = Modifier,
     onClear: () -> Unit = { onQueryChange("") },
-    onSearch: (() -> Unit)? = null
+    onSearch: (() -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
@@ -144,6 +145,7 @@ fun CleanSearchField(
                             }
                         }
                     }
+                    trailingContent?.invoke()
                 }
             }
         )
