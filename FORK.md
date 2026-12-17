@@ -54,7 +54,7 @@ Set-Location <repo>
 ## 发布下一版到更新源
 
 ```powershell
-pwsh tools/fork/publish-update.ps1 -Apk <生成的 apk> -BuildUuid $uuid -BuildTimestamp $ts -TargetCommit <commit sha> -Notes "<更新说明>"
+pwsh fork/publish-update.ps1 -Apk <生成的 apk> -BuildUuid $uuid -BuildTimestamp $ts -TargetCommit <commit sha> -Notes "<更新说明>"
 ```
 
 脚本通过本机 git credential manager 取 GitHub 凭据（不落盘），创建 Release、写 tag 并上传 `build-metadata.json` 与 APK。
