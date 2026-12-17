@@ -34,7 +34,7 @@
   - `build-metadata.json`：`build_uuid`、`build_timestamp`、`build_version`、`artifacts[{name, abis, size, sha256}]`
   - 与 metadata 中 `artifacts[0].name` **同名**的 arm64-v8a APK（本 fork 的 `.local` 包、本地 key 签名）
 - `build_uuid` / `build_timestamp` 必须与 APK 内 BuildConfig 一致（构建时用 `-PbuildUuid` / `-PbuildTimestamp` 固定）；App 用 `build_timestamp` 判断新旧。
-- tag 约定：`mod-<versionName>`，`versionName = <短提交>.<MMddHHmm>-local`。
+- tag 约定：`NeriPlayer-<versionName>`（发布脚本默认），`versionName = <短提交>.<MMddHHmm>-local`；Release 的 target 指向 `mod/recognition` 的构建提交。
 - 官方包（`moe.ouom.neriplayer`、官方签名）与本 fork 的 `.local` 包包名、签名都不同，可以并存，互不覆盖。
 
 ## 构建自用版（.local + 本地 key）
