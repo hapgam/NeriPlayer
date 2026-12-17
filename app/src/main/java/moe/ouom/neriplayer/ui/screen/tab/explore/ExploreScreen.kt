@@ -45,6 +45,9 @@ import moe.ouom.neriplayer.ui.screen.playlist.rememberFavoriteSongLookup
 import moe.ouom.neriplayer.data.identity.stableKey
 import moe.ouom.neriplayer.data.sync.mapping.toSongItem
 import android.Manifest
+import android.media.projection.MediaProjectionManager
+import android.content.Context
+import android.app.Activity
 import android.app.Application
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -107,6 +110,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -569,6 +573,24 @@ fun ExploreScreen(
         }
     }
 
+    // 内录识曲：系统弹一次“录屏/录制”授权，由前台服务用 AudioPlaybackCapture 采集媒体音频
+    val mediaProjectionManager = remember(context) {
+        context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+    }
+    val mediaProjectionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
+            vm.recognizeFromInternalAudio(result.resultCode, data)
+        }
+    }
+    val requestInternalCapture: () -> Unit = {
+        if (!ui.recognition.inProgress) {
+            mediaProjectionLauncher.launch(mediaProjectionManager.createScreenCaptureIntent())
+        }
+    }
+
     val windowWidthDp = currentWindowWidthDp()
     val isTabletLayout = windowWidthDp >= 720.dp
     val searchPanelHorizontalPadding = if (isTabletLayout) 28.dp else 16.dp
@@ -930,6 +952,19 @@ fun ExploreScreen(
                                             imageVector = Icons.Outlined.Mic,
                                             contentDescription = stringResource(
                                                 CoreCommonR.string.explore_recognition_action
+                                            ),
+                                        )
+                                    }
+                                }
+                                if (!ui.recognition.inProgress) {
+                                    HapticIconButton(
+                                        onClick = requestInternalCapture,
+                                        modifier = Modifier.testTag(EXPLORE_RECOGNIZE_INTERNAL_BUTTON_TAG),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Headphones,
+                                            contentDescription = stringResource(
+                                                CoreCommonR.string.explore_recognition_internal_action
                                             ),
                                         )
                                     }
@@ -1514,6 +1549,12 @@ fun ExploreScreen(
                     ) {
                         Text(stringResource(CoreCommonR.string.explore_recognition_action))
                     }
+                    HapticTextButton(
+                        onClick = requestInternalCapture,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    ) {
+                        Text(stringResource(CoreCommonR.string.explore_recognition_internal_action))
+                    }
                 } else {
                     LazyColumn {
                         itemsIndexed(
@@ -2010,6 +2051,7 @@ private const val EXPLORE_SEARCH_TYPE_BAR_SIZE_DURATION_MS = 220
 private const val EXPLORE_SEARCH_TYPE_BAR_SLIDE_DIVISOR = 5
 internal const val EXPLORE_SEARCH_TYPE_BAR_CONTAINER_TAG = "explore_search_type_bar"
 internal const val EXPLORE_RECOGNIZE_BUTTON_TAG = "explore_recognize_button"
+internal const val EXPLORE_RECOGNIZE_INTERNAL_BUTTON_TAG = "explore_recognize_internal_button"
 internal const val EXPLORE_NETEASE_SEARCH_TYPE_BAR_TAG = "explore_netease_search_type_bar"
 internal const val EXPLORE_BILIBILI_SEARCH_TYPE_BAR_TAG = "explore_bilibili_search_type_bar"
 internal const val EXPLORE_YOUTUBE_SEARCH_TYPE_BAR_TAG = "explore_youtube_search_type_bar"
