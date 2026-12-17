@@ -40,6 +40,8 @@ import moe.ouom.neriplayer.data.identity.stableKey
 import moe.ouom.neriplayer.data.sync.mapping.toSongItem
 import android.Manifest
 import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.media.projection.MediaProjectionConfig
 import android.content.Context
 import android.app.Activity
 import android.app.Application
@@ -595,8 +597,18 @@ fun ExploreScreen(
         }
     }
     val requestInternalCapture: () -> Unit = {
-        if (!ui.recognition.inProgress) {
-            mediaProjectionLauncher.launch(mediaProjectionManager.createScreenCaptureIntent())
+        if (ui.recognition.inProgress) {
+            vm.cancelRecognition()
+        } else {
+            // Android 14+：预设「整个屏幕」，系统弹窗里不再要求先选择共享范围
+            val captureIntent = if (Build.VERSION.SDK_INT >= 34) {
+                mediaProjectionManager.createScreenCaptureIntent(
+                    MediaProjectionConfig.createConfigForDefaultDisplay()
+                )
+            } else {
+                mediaProjectionManager.createScreenCaptureIntent()
+            }
+            mediaProjectionLauncher.launch(captureIntent)
         }
     }
 
@@ -926,32 +938,34 @@ fun ExploreScreen(
                             else -> searchFieldLabel
                         },
                         trailingContent = {
-                            HapticIconButton(
-                                onClick = requestRecognition,
-                                modifier = Modifier.testTag(EXPLORE_RECOGNIZE_BUTTON_TAG),
-                            ) {
-                                if (ui.recognition.inProgress) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp,
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Mic,
-                                        contentDescription = stringResource(
-                                            CoreCommonR.string.explore_recognition_action
-                                        ),
-                                    )
-                                }
-                                if (!ui.recognition.inProgress) {
-                                    HapticIconButton(
-                                        onClick = requestInternalCapture,
-                                        modifier = Modifier.testTag(EXPLORE_RECOGNIZE_INTERNAL_BUTTON_TAG),
-                                    ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                HapticIconButton(
+                                    onClick = requestInternalCapture,
+                                    modifier = Modifier.testTag(EXPLORE_RECOGNIZE_INTERNAL_BUTTON_TAG),
+                                ) {
+                                    if (ui.recognition.inProgress) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                    } else {
                                         Icon(
                                             imageVector = Icons.Outlined.Headphones,
                                             contentDescription = stringResource(
                                                 CoreCommonR.string.explore_recognition_internal_action
+                                            ),
+                                        )
+                                    }
+                                }
+                                if (!ui.recognition.inProgress) {
+                                    HapticIconButton(
+                                        onClick = requestRecognition,
+                                        modifier = Modifier.testTag(EXPLORE_RECOGNIZE_BUTTON_TAG),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Mic,
+                                            contentDescription = stringResource(
+                                                CoreCommonR.string.explore_recognition_action
                                             ),
                                         )
                                     }
@@ -1521,16 +1535,16 @@ fun ExploreScreen(
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
                     )
                     HapticTextButton(
-                        onClick = requestRecognition,
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                    ) {
-                        Text(stringResource(CoreCommonR.string.explore_recognition_action))
-                    }
-                    HapticTextButton(
                         onClick = requestInternalCapture,
                         modifier = Modifier.padding(horizontal = 20.dp),
                     ) {
                         Text(stringResource(CoreCommonR.string.explore_recognition_internal_action))
+                    }
+                    HapticTextButton(
+                        onClick = requestRecognition,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    ) {
+                        Text(stringResource(CoreCommonR.string.explore_recognition_action))
                     }
                 } else {
                     LazyColumn {
