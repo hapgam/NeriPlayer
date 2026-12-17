@@ -55,4 +55,13 @@
     <string name="explore_recognition_permission_denied">Microphone permission is required for song recognition</string>
     <string name="explore_recognition_play_all">Play all</string>
     <string name="explore_recognition_timeout">Recognition timed out, please retry</string>
+    <string name="explore_recognition_action">Recognize song</string>
+    <string name="explore_recognition_internal_action">Recognize internal audio (headphones / other apps)</string>
+    <string name="explore_recognition_listening">Listening… hold your phone closer to the music</string>
+    <string name="explore_recognition_result_title">You might be looking for</string>
+    <string name="explore_recognition_no_result">No match found. Get closer to the music and try again.</string>
+    <string name="explore_recognition_failed">Recognition failed: %1$s</string>
+    <string name="explore_recognition_permission_denied">Microphone permission is required for song recognition</string>
+    <string name="explore_recognition_play_all">Play all</string>
+    <string name="explore_recognition_timeout">Recognition timed out, please retry</string>
 </resources>
