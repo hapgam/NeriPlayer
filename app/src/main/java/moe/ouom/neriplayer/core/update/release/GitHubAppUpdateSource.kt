@@ -132,7 +132,7 @@ internal class GitHubAppUpdateSource(
     }
 
     companion object {
-        const val DEFAULT_REPOSITORY = "hapgam/NeriPlayer-updates"
+        const val DEFAULT_REPOSITORY = "hapgam/NeriPlayer"
         private const val GITHUB_API_VERSION = "2022-11-28"
         private const val NIGHTLY_PAGE_SIZE = 20
         private const val CI_RUN_PAGE_SIZE = 3
