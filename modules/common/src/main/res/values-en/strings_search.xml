@@ -49,6 +49,7 @@
     <string name="youtube_creator_not_available">No YouTube creator information is available for this song</string>
     <string name="youtube_creator_open_failed">Failed to open YouTube creator page: %s</string>
     <string name="explore_recognition_action">Recognize song</string>
+    <string name="explore_recognition_internal_action">Recognize internal audio (headphones / other apps)</string>
     <string name="explore_recognition_listening">Listening… hold your phone closer to the music</string>
     <string name="explore_recognition_result_title">You might be looking for</string>
     <string name="explore_recognition_no_result">No match found. Get closer to the music and try again.</string>

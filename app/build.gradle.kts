@@ -145,6 +145,11 @@ android {
                 applicationIdSuffix = ".local"
                 versionNameSuffix = "-local"
             }
+            // 内录识曲测试包：独立包名 + 独立签名，和日常包完全隔离
+            if (project.hasProperty("captureTestBuild")) {
+                applicationIdSuffix = ".capturetest"
+                versionNameSuffix = "-capturetest"
+            }
             if (!buildAllReleaseAbis) {
                 ndk {
                     // Regular release stays lean; manual release can opt into all ABI splits.

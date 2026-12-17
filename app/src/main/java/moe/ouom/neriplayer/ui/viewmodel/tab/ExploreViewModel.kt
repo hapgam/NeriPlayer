@@ -73,6 +73,13 @@ import moe.ouom.neriplayer.platform.netease.api.client.NeteaseClient
 import moe.ouom.neriplayer.platform.netease.auth.NeteaseCookieRepository
 import moe.ouom.neriplayer.platform.netease.mapping.parseNeteaseSongDetail
 import moe.ouom.neriplayer.platform.netease.api.recognition.NeteaseSongRecognizer
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import java.io.IOException
+import moe.ouom.neriplayer.core.recognition.InternalAudioCaptureCoordinator
+import moe.ouom.neriplayer.core.recognition.InternalAudioCaptureResult
+import moe.ouom.neriplayer.core.recognition.InternalAudioCaptureService
+import moe.ouom.neriplayer.platform.netease.api.recognition.NeteaseMatchedSong
 import moe.ouom.neriplayer.platform.youtube.config.YouTubeFeatureGate
 import moe.ouom.neriplayer.platform.youtube.api.transport.buildYouTubeMusicMediaUri
 import moe.ouom.neriplayer.platform.youtube.api.transport.stableYouTubeMusicId
@@ -542,8 +549,45 @@ class ExploreViewModel @JvmOverloads constructor(
      * searchItems），把识曲结果塞进搜索管线会被它冲掉，因此两套状态刻意分离。
      */
     fun recognize() {
+        startRecognition("mic") { recognizer.recognizeFromMicrophone() }
+    }
+
+    /**
+     * 内录识曲：resultCode/resultData 来自 MediaProjection 的系统授权结果（ActivityResult）。
+     * 采集由前台服务完成（AudioPlaybackCapture），音频走耳机/蓝牙时同样能采到。
+     */
+    fun recognizeFromInternalAudio(resultCode: Int, resultData: Intent) {
+        startRecognition("internal audio") {
+            val (sessionId, deferred) = InternalAudioCaptureCoordinator.begin()
+            val serviceIntent = Intent(app, InternalAudioCaptureService::class.java).apply {
+                putExtra(InternalAudioCaptureService.EXTRA_SESSION_ID, sessionId)
+                putExtra(InternalAudioCaptureService.EXTRA_RESULT_CODE, resultCode)
+                putExtra(InternalAudioCaptureService.EXTRA_RESULT_DATA, resultData)
+                putExtra(
+                    InternalAudioCaptureService.EXTRA_DURATION_SECONDS,
+                    InternalAudioCaptureService.DEFAULT_DURATION_SECONDS,
+                )
+            }
+            try {
+                ContextCompat.startForegroundService(app, serviceIntent)
+            } catch (t: Throwable) {
+                InternalAudioCaptureCoordinator.finish(
+                    sessionId,
+                    InternalAudioCaptureResult.Failure(t.message),
+                )
+            }
+            when (val result = deferred.await()) {
+                is InternalAudioCaptureResult.Success ->
+                    recognizer.recognizeFromCapture(result.pcm, result.sampleRate)
+                is InternalAudioCaptureResult.Failure ->
+                    throw IOException(result.reason ?: "internal audio capture failed")
+            }
+        }
+    }
+
+    private fun startRecognition(label: String, source: suspend () -> List<NeteaseMatchedSong>) {
         if (_uiState.value.recognition.inProgress) return
-        NPLogger.d(TAG, "recognize start (mic)")
+        NPLogger.d(TAG, "recognize start ($label)")
         recognizeJob?.cancel()
         _uiState.value = _uiState.value.copy(
             recognition = ExploreRecognitionState(phase = RecognitionPhase.Recording),
@@ -551,7 +595,7 @@ class ExploreViewModel @JvmOverloads constructor(
         recognizeJob = viewModelScope.launch {
             val matched = try {
                 withTimeout(RECOGNIZE_TIMEOUT_MS.milliseconds) {
-                    recognizer.recognizeFromMicrophone()
+                    source()
                 }
             } catch (e: TimeoutCancellationException) {
                 // 注意：TimeoutCancellationException 是 CancellationException 子类，
