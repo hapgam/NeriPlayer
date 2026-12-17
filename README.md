@@ -1,3 +1,5 @@
+> **个人 fork 说明**：本仓库是 hapgam 的自用 fork（在最新上游上重新移植的听歌识曲 + 内录识曲 + 自建应用内更新），并非官方发布版；改动清单、分支约定、构建与发版流程见 [FORK.md](./FORK.md)。
+
 <div align="center">
 
 [English](./README_EN.md) | 中文 | [Türkçe](./README_TR.md)
