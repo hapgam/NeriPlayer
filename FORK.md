@@ -34,7 +34,7 @@
   - `build-metadata.json`：`build_uuid`、`build_timestamp`、`build_version`、`artifacts[{name, abis, size, sha256}]`
   - 与 metadata 中 `artifacts[0].name` **同名**的 arm64-v8a APK（本 fork 的 `.local` 包、本地 key 签名）
 - `build_uuid` / `build_timestamp` 必须与 APK 内 BuildConfig 一致（构建时用 `-PbuildUuid` / `-PbuildTimestamp` 固定）；App 用 `build_timestamp` 判断新旧。
-- tag 约定：`NeriPlayer-<versionName>`（发布脚本默认），`versionName = <短提交>.<MMddHHmm>-local`；Release 的 target 指向 `mod/recognition` 的构建提交。
+- 命名约定（仿 PiliNara fork）：版本号 `<基座>-<变体>-<build>`，如 `bd65d2f9-recog-1`；tag = 版本号；Release 名 `NeriPlayer <版本> (识曲+内录 · arm64)`；APK 资产 `NeriPlayer_<版本>_arm64-v8a.apk`（如 `NeriPlayer_bd65d2f9_recog_1_arm64-v8a.apk`）；metadata 的 `build_version` 用同一友好版本号。APK 内部 versionName 仍沿用上游构建规则 `<短提交>.<MMddHHmm>-local`（与 metadata 的 `build_version` 独立）。Release 的 target 指向 `mod/recognition` 的构建提交。
 - 官方包（`moe.ouom.neriplayer`、官方签名）与本 fork 的 `.local` 包包名、签名都不同，可以并存，互不覆盖。
 
 ## 构建自用版（.local + 本地 key）
@@ -54,7 +54,7 @@ Set-Location <repo>
 ## 发布下一版到更新源
 
 ```powershell
-pwsh fork/publish-update.ps1 -Apk <生成的 apk> -BuildUuid $uuid -BuildTimestamp $ts -TargetCommit <commit sha> -Notes "<更新说明>"
+pwsh fork/publish-update.ps1 -Apk <生成的 apk> -BuildUuid $uuid -BuildTimestamp $ts -VersionName "bd65d2f9-recog-2" -TargetCommit <commit sha> -Notes "<更新说明>"
 ```
 
 脚本通过本机 git credential manager 取 GitHub 凭据（不落盘），创建 Release、写 tag 并上传 `build-metadata.json` 与 APK。

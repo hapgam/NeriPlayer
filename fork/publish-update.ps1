@@ -60,7 +60,7 @@ $apkItem = Get-Item $Apk
 if (-not $VersionName) {
     if ($apkItem.BaseName -match "^NeriPlayer-(.+)$") { $VersionName = $Matches[1] } else { throw "Cannot infer VersionName from $($apkItem.Name); pass -VersionName" }
 }
-$assetName = "NeriPlayer-$VersionName-arm64-v8a.apk"
+$assetName = "NeriPlayer_" + ($VersionName -replace '[^A-Za-z0-9.]+', '_') + "_arm64-v8a.apk"
 $sha = (Get-FileHash $apkItem.FullName -Algorithm SHA256).Hash.ToLower()
 $size = $apkItem.Length
 $buildTime = [DateTimeOffset]::FromUnixTimeMilliseconds($BuildTimestamp).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fff+00:00")
@@ -79,8 +79,8 @@ $metaFile = Join-Path $work "build-metadata.json"
 Write-Host "metadata written: $metaFile"
 
 $token = Get-GitHubToken
-if (-not $Tag) { $Tag = "NeriPlayer-$VersionName" }
-if (-not $ReleaseName) { $ReleaseName = "NeriPlayer $VersionName" }
+if (-not $Tag) { $Tag = $VersionName }
+if (-not $ReleaseName) { $ReleaseName = "NeriPlayer $VersionName (识曲+内录 · arm64)" }
 if (-not $Notes) { $Notes = "自行构建版（听歌识曲 + 内录识曲）`n`n- 版本：$VersionName`n- 构建时间戳：$BuildTimestamp" }
 $relFile = Join-Path $work "release-body.json"
 [IO.File]::WriteAllText($relFile, (@{ tag_name = $Tag; name = $ReleaseName; body = $Notes; draft = $false; prerelease = $false; target_commitish = $TargetCommit } | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false)))

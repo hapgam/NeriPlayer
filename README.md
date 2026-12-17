@@ -1,6 +1,30 @@
 [English](./README_EN.md) | [中文](./README.md) | [Türkçe](./README_TR.md)
 
-> **个人 fork 说明**：本仓库是 hapgam 的自用 fork（听歌识曲 + 内录识曲 + 自建应用内更新），并非官方发布版；改动清单、分支约定、构建与发版流程见 [FORK.md](./FORK.md)。
+> ### 听歌识曲 + 内录识曲 增强 fork（hapgam/NeriPlayer）
+>
+> 本仓库是 [cwuom/NeriPlayer](https://github.com/cwuom/NeriPlayer) 的听歌识曲增强分支，随上游同步（当前基线：nightly `bd65d2f9`，12‑16）。
+> 在保留上游全部功能的基础上，新增 **听歌识曲**（麦克风）与 **内录识曲**（系统媒体音频内录；耳机 / 蓝牙 / 静音播放均可识别，Android 14+ 授权弹窗预设「整个屏幕」），并把应用内更新指向本仓库 Releases。
+> 原理、模块文件清单、构建方式与已知限制见 **[FORK.md](./FORK.md)**。
+>
+> ### 本 fork 新增功能
+>
+> - [x] **内录识曲（默认主入口）**：`MediaProjection` + `AudioPlaybackCapture` 采 48 kHz PCM 5 秒 → 8 kHz / 3 秒指纹
+> - [x] **麦克风识曲**：网易官方 `afp.wasm` 指纹 + 网易云音频匹配接口（`shazam_v2`）
+> - [x] **识曲结果弹层**：播放全部 / 收藏 / 下载 / 复制信息 / 重试；进行中可取消
+> - [x] **自建更新源**：应用内更新检查 / 下载指向本仓库 Releases（`build-metadata.json` + APK）
+> - [x] **独立本地包**：`moe.ouom.neriplayer.local` + 本地 key 签名，与官方包共存
+>
+> ### 识曲模块布局（源码）
+>
+> | 模块 | 位置 |
+> |---|---|
+> | 内录前台服务（AudioPlaybackCapture） | `app/src/main/java/moe/ouom/neriplayer/core/recognition/InternalAudioCaptureService.kt` |
+> | 指纹引擎（离屏 WebView + 网易 afp.wasm） | `modules/platform/src/main/java/moe/ouom/neriplayer/platform/netease/api/recognition/NeteaseAudioFingerprinter.kt` |
+> | 网易云匹配接口（`audio/match`） | `.../netease/api/recognition/NeteaseAudioMatchClient.kt` |
+> | 麦克风采集 / 识别编排 | `.../NeteaseMicAudioSource.kt`、`.../NeteaseSongRecognizer.kt` |
+> | 状态 / UI | `app/src/main/java/moe/ouom/neriplayer/ui/viewmodel/tab/ExploreRecognitionState.kt`、`ExploreViewModel.kt`、`ui/screen/tab/explore/ExploreScreen.kt` |
+> | 更新源地址 | `app/src/main/java/moe/ouom/neriplayer/core/update/release/GitHubAppUpdateSource.kt` |
+> | 完整说明 | [`FORK.md`](./FORK.md) |
 
 <h1 align="center">NeriPlayer (音理音理!)</h1>
 
