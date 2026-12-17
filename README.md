@@ -1,5 +1,7 @@
 [English](./README_EN.md) | [中文](./README.md) | [Türkçe](./README_TR.md)
 
+> **个人 fork 说明**：本仓库是 hapgam 的自用 fork（听歌识曲 + 内录识曲 + 自建应用内更新），并非官方发布版；改动清单、分支约定、构建与发版流程见 [FORK.md](./FORK.md)。
+
 <h1 align="center">NeriPlayer (音理音理!)</h1>
 
 <div align="center">
