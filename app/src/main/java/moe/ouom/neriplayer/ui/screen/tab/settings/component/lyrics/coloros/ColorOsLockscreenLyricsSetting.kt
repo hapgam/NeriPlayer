@@ -2,6 +2,7 @@ package moe.ouom.neriplayer.ui.screen.tab.settings.component.lyrics.coloros
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,18 +89,25 @@ private fun ColorOsConfigurationDialog(onDismiss: () -> Unit) {
         }
     }
 
+    // 网易云包名模拟版：ColorOS 已内置 com.netease.cloudmusic 的歌词白名单，无需也无法用 Root/Shizuku 改写 RUS 配置
+    val builtinWhitelistPackage = context.packageName == "com.netease.cloudmusic"
+
     MiuixSettingsDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(CoreCommonR.string.settings_coloros_configuration_title)) },
         text = {
-            ColorOsConfigurationContent(
-                mode = mode,
-                busy = busy,
-                result = result,
-                restoreAvailable = restoreAvailable,
-                onModeChanged = { modeName = it.name },
-                onExecute = ::execute,
-            )
+            if (builtinWhitelistPackage) {
+                BuiltinColorOsLyricsNote()
+            } else {
+                ColorOsConfigurationContent(
+                    mode = mode,
+                    busy = busy,
+                    result = result,
+                    restoreAvailable = restoreAvailable,
+                    onModeChanged = { modeName = it.name },
+                    onExecute = ::execute,
+                )
+            }
         },
         confirmButton = {
             MiuixSettingsTextButton(onClick = onDismiss, enabled = !busy) {
@@ -107,6 +115,16 @@ private fun ColorOsConfigurationDialog(onDismiss: () -> Unit) {
             }
         },
     )
+}
+
+@Composable
+private fun BuiltinColorOsLyricsNote() {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("当前为网易云音乐包名兼容版（com.netease.cloudmusic）。")
+        Text("ColorOS 已内置该包名的锁屏歌词白名单和歌词入口（lyricEntrance=52）。打开上方的「ColorOS 锁屏岛歌词」开关，播放带歌词的歌曲即可在锁屏岛显示歌词，无需这里的配置步骤。")
+        Text("Root / Shizuku 的「检查配置 / 应用配置」只用于给普通包名写系统白名单；本包名不需要，也无法借此修改系统的内置配置（那需要 Root），请忽略原先的「请检查配置」提示。")
+        Text("可调整的是应用内的歌词设置：歌词来源、歌词偏移、显示歌词翻译、逐字歌词等，改动会随锁屏岛歌词一起生效。")
+    }
 }
 
 internal suspend fun executeColorOsConfiguration(
