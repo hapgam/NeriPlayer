@@ -10,6 +10,7 @@
 | 听歌识曲 | 探索页搜索框的麦克风图标：录音 → 网易官方 `afp.wasm` 指纹 → 网易云音频匹配接口 |
 | 内录识曲（默认主入口） | 耳机图标：`MediaProjection` + `AudioPlaybackCapture` 采集系统媒体音频（1 次授权 / 次）；耳机、蓝牙、静音播放都能识别；Android 14+ 授权弹窗预设「整个屏幕」 |
 | 应用内更新 | `GitHubAppUpdateSource.DEFAULT_REPOSITORY = "hapgam/NeriPlayer"`；包名 `moe.ouom.neriplayer.local`，本地 key 签名，只服务本 fork 的 Release |
+| 网易云包名兼容测试版（仅测试） | 分支 `exp/netease-sim`：`-PneteaseSim=true` 把 applicationId 改为 `com.netease.cloudmusic`。用于 ColorOS 17 无 Root 复用系统内置网易云锁屏歌词白名单，详见下文 |
 
 更细的代码位置：
 - 识曲引擎：`modules/platform/src/main/java/moe/ouom/neriplayer/platform/netease/api/recognition/`、`app/src/main/assets/netease_audio_match/`
@@ -23,6 +24,7 @@
 |---|---|
 | `master` | 上游镜像，只读；不在这里提交（跟随 cwuom/NeriPlayer） |
 | `mod/recognition` | 唯一开发分支：识曲 + 内录 + 自建更新源；上游发新版后合到新基座再继续 |
+| `exp/netease-sim` | 可选实验分支：`mod/recognition` + 网易云包名构建开关 + 说明文案；不合并进主开发线 |
 
 其它上游分支（`dev`、`feat/*` 等）是 fork 自带的，与我们的改动无关。
 历史快照分支 `local-recog`（11‑17 基座）、`local-recog-1201`、`local-recog-1217`、`mod-base` 仅留在本机，不进本仓库。
@@ -36,6 +38,21 @@
 - `build_uuid` / `build_timestamp` 必须与 APK 内 BuildConfig 一致（构建时用 `-PbuildUuid` / `-PbuildTimestamp` 固定）；App 用 `build_timestamp` 判断新旧。
 - 命名约定（仿 PiliNara fork）：版本号 `<基座>-<变体>-<build>`，如 `bd65d2f9-recog-1`；tag = 版本号；Release 名 `NeriPlayer <版本> (识曲+内录 · arm64)`；APK 资产 `NeriPlayer_<版本>_arm64-v8a.apk`（如 `NeriPlayer_bd65d2f9_recog_1_arm64-v8a.apk`）；metadata 的 `build_version` 用同一友好版本号。APK 内部 versionName 仍沿用上游构建规则 `<短提交>.<MMddHHmm>-local`（与 metadata 的 `build_version` 独立）。Release 的 target 指向 `mod/recognition` 的构建提交。
 - 官方包（`moe.ouom.neriplayer`、官方签名）与本 fork 的 `.local` 包包名、签名都不同，可以并存，互不覆盖。
+- 网易云包名测试版（可选）：同一 Release 另挂 `NeriPlayer_<版本>_netease_arm64-v8a.apk` 与 `SHA256SUMS.txt`。它们**不写入 `build-metadata.json`**，不参与应用内更新；更新逻辑只指向 `.local` 主包。
+
+## 网易云包名兼容测试版（ColorOS 锁屏岛歌词，无 Root；仅测试）
+
+自 `29bc2168b-recog-1` 起，Release 额外附带一个 applicationId 为 `com.netease.cloudmusic` 的测试 APK（源码：分支 `exp/netease-sim`，提交 `a2c1f515a`）。
+
+- **为什么**：ColorOS 17 的 `com.oplus.romupdate.provider.db`（RUS）要求 `oplus.permission.OPLUS_COMPONENT_SAFE` / `oplus.permission.RUS_WRITE_DATABASE`，两者都是 signature 级权限；Shizuku 以 shell(uid 2000) 运行时读 provider 就被 `SecurityException` 拒绝（App 日志 `privileged_permission_denied`），非 Root 无法「检查/应用」系统白名单。
+- **怎么绕开**：`com.netease.cloudmusic` 已在 ColorOS 的 `app_systemui_oplus_media_controller_config.xml` 白名单和 policy 中（`lyricEntrance="52"`，`oplusActionConfig='[{"key":"oplusLike"}]'`）。测试版把 applicationId 改成这个包名，系统便按网易云的配置读取 MediaMetadata 里的 `lyricInfo`，**不需要 Root、Shizuku，也不需要「配置」对话框**；打开「ColorOS 锁屏岛歌词」开关播放带歌词的歌曲即可在锁屏岛显示歌词，`lyricInfo` 里的 `provider`/`source` 会自动随之变为该包名。
+- **界面**：该包名版点「配置」只显示说明文案（ColorOS 已内置该包名白名单，无需配置），不再走 Root/Shizuku 检查。
+- **可调项**：应用内的歌词来源、歌词偏移、显示歌词翻译、逐字歌词/高级歌词等继续生效；系统侧白名单和 policy 由 ColorOS 固定，非 Root 不能改。
+- **代价 / 限制（仅个人测试，自担风险）**：
+  - 全新包名 = 全新数据，需重新登录；**不能与官方网易云音乐共存**（同名不同签名，安装会冲突）。
+  - 网易云 policy 带 `oplusLike` 收藏动作，NeriPlayer 未实现对应接口，岛上相关按钮可能无效。
+  - 不参与自动更新：`build-metadata.json` 只描述 `.local` 主包；若该测试版触发更新会下载到 `.local` 包，包名不同无法安装。
+  - 只是借用包名命中系统已有白名单，并非官方适配，仅供本机研究测试；不建议公开二次分发该测试包，也别在装它的手机上再装官方网易云。
 
 ## 构建自用版（.local + 本地 key）
 
@@ -50,6 +67,8 @@ Set-Location <repo>
 ```
 
 签名文件和密码只存在本机，**不进仓库**。
+
+网易云包名测试版（仅 `exp/netease-sim` 分支）：把 `-PlocalBuild=true` 换成 `-PneteaseSim=true`，包名变为 `com.netease.cloudmusic`、versionName 后缀 `-netease`；主分支不包含这两个实验改动。
 
 ## 发布下一版到更新源
 
