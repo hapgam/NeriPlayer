@@ -72,6 +72,8 @@ fun ApplicationBuildType.useBenchmarkIdentity(debugSigning: ApkSigningConfig) {
 
 android {
     namespace = "moe.ouom.neriplayer"
+    // 个人实验：-PneteaseSim=true 以网易云音乐包名构建，复用 ColorOS 已内置的锁屏岛歌词白名单（仅自用，勿外传）
+    val neteaseSim = project.hasProperty("neteaseSim")
     val suppliedBuildUuid = providers.gradleProperty("buildUuid")
         .orElse(providers.environmentVariable("NERI_BUILD_UUID")).orNull
     val buildUUID = suppliedBuildUuid?.let { value ->
@@ -113,7 +115,7 @@ android {
     println("buildUUID: $buildUUID")
 
     defaultConfig {
-        applicationId = "moe.ouom.neriplayer"
+        applicationId = if (neteaseSim) "com.netease.cloudmusic" else "moe.ouom.neriplayer"
         val inviteScheme = "neriplayer"
         manifestPlaceholders["listenTogetherInviteScheme"] = inviteScheme
         buildConfigField("String", "LISTEN_TOGETHER_INVITE_SCHEME", "\"$inviteScheme\"")
@@ -141,9 +143,12 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             // 本地自建行：与已安装的官方 release 签名不同，需独立 applicationId 才能共存
-            if (project.hasProperty("localBuild")) {
+            if (project.hasProperty("localBuild") && !neteaseSim) {
                 applicationIdSuffix = ".local"
                 versionNameSuffix = "-local"
+            }
+            if (neteaseSim) {
+                versionNameSuffix = "-netease"
             }
             // 内录识曲测试包：独立包名 + 独立签名，和日常包完全隔离
             if (project.hasProperty("captureTestBuild")) {
