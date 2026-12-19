@@ -2,7 +2,7 @@
 
 > ### 听歌识曲 + 内录识曲 增强 fork（hapgam/NeriPlayer）
 >
-> 本仓库是 [cwuom/NeriPlayer](https://github.com/cwuom/NeriPlayer) 的听歌识曲增强分支，随上游同步（当前基线：nightly `bd65d2f9`，12‑16）。
+> 本仓库是 [cwuom/NeriPlayer](https://github.com/cwuom/NeriPlayer) 的听歌识曲增强分支，随上游同步（当前基线：上游 release `29bc2168b`，12‑18）。
 > 在保留上游全部功能的基础上，新增 **听歌识曲**（麦克风）与 **内录识曲**（系统媒体音频内录；耳机 / 蓝牙 / 静音播放均可识别，Android 14+ 授权弹窗预设「整个屏幕」），并把应用内更新指向本仓库 Releases。
 > 原理、模块文件清单、构建方式与已知限制见 **[FORK.md](./FORK.md)**。
 >
@@ -13,6 +13,7 @@
 > - [x] **识曲结果弹层**：播放全部 / 收藏 / 下载 / 复制信息 / 重试；进行中可取消
 > - [x] **自建更新源**：应用内更新检查 / 下载指向本仓库 Releases（`build-metadata.json` + APK）
 > - [x] **独立本地包**：`moe.ouom.neriplayer.local` + 本地 key 签名，与官方包共存
+> - [x] **网易云包名兼容测试版**（仅测试，分支 `exp/netease-sim`）：包名改为 `com.netease.cloudmusic`，复用 ColorOS 内置白名单，让 ColorOS 17 锁屏岛无 Root 显示歌词；详见 [FORK.md](./FORK.md)
 >
 > ### 识曲模块布局（源码）
 >
