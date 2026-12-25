@@ -10,13 +10,13 @@
 |---|---|
 | 听歌识曲 | 探索页搜索框的麦克风图标：录音 → 网易官方 `afp.wasm` 指纹 → 网易云音频匹配接口 |
 | 内录识曲（默认主入口） | 耳机图标：`MediaProjection` + `AudioPlaybackCapture` 采集系统媒体音频（1 次授权 / 次）；耳机、蓝牙、静音播放都能识别；Android 14+ 授权弹窗预设「整个屏幕」 |
-| 识曲状态条 | 搜索框正下方常驻：识别中 / 识别成功（首条歌名 + 歌手 + 结果数）/ 识别失败原因。识别完不自动弹层，点「查看」才打开结果 / 重试弹层，避免打断当前页 |
+| 识曲结果提醒 | 识别结束时在系统底部弹出 Toast（成功：歌名 — 歌手；失败：原因），在别的 App / 桌面最上层也可见，不用切回 NeriPlayer；同时和原来一样直接自动弹出结果 / 重试弹层 |
 | 应用内更新 | `GitHubAppUpdateSource.DEFAULT_REPOSITORY = "hapgam/NeriPlayer"`；包名 `moe.ouom.neriplayer.local`，本地 key 签名，只服务本 fork 的 Release |
 | 网易云包名兼容测试版（仅测试） | 分支 `exp/netease-sim`：`-PneteaseSim=true` 把 applicationId 改为 `com.netease.cloudmusic`。用于 ColorOS 17 无 Root 复用系统内置网易云锁屏歌词白名单，详见下文 |
 
 更细的代码位置：
 - 识曲引擎：`modules/platform/src/main/java/moe/ouom/neriplayer/platform/netease/api/recognition/`、`app/src/main/assets/netease_audio_match/`
-- 识曲状态与 UI：`ExploreRecognitionState.kt`、`ExploreViewModel.kt`、`ExploreScreen.kt`、`ExploreRecognitionStatus.kt`（搜索栏图标、下方状态条与结果 / 重试弹层）
+- 识曲状态与 UI：`ExploreRecognitionState.kt`、`ExploreViewModel.kt`、`ExploreScreen.kt`（搜索栏图标、自动结果 / 重试弹层与系统 Toast）
 - 内录服务：`app/src/main/java/moe/ouom/neriplayer/core/recognition/InternalAudioCaptureService.kt`
 - 本地包名开关：`app/build.gradle.kts` 的 `localBuild` 属性（`.local` 后缀）
 

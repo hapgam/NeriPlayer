@@ -983,11 +983,7 @@ fun ExploreScreen(
                         },
                         onSearch = { submitExploreSearch() }
                     )
-                    ExploreRecognitionStatus(
-                        state = ui.recognition,
-                        onOpenResults = vm::showRecognitionResults
-                    )
-                    // search field + inline recognition status stay pinned; everything below scrolls with the list
+                    // only the search field stays pinned; everything below scrolls with the list
                     Column(Modifier.fillMaxWidth().exploreCollapsingHeader(collapsingHeader, miniPlayerHeight)) {
                     Spacer(Modifier.height(10.dp))
                     ExploreSourceTabs(
@@ -1502,7 +1498,7 @@ fun ExploreScreen(
         )
     }
 
-    if (ui.recognition.resultSheetOpen) {
+    if (ui.recognition.visible) {
         val recognizedSongs = ui.recognition.songs
         ModalBottomSheet(
             onDismissRequest = vm::dismissRecognition,
