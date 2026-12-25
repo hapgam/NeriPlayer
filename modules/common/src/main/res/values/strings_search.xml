@@ -58,6 +58,5 @@
     <string name="explore_recognition_timeout">Recognition timed out, please retry</string>
     <string name="explore_recognition_status_success">Recognized: %1$s — %2$s</string>
     <string name="explore_recognition_status_success_more">Recognized: %1$s — %2$s (%3$d results)</string>
-    <string name="explore_recognition_status_open">View</string>
     <string name="explore_recognition_capture_cancelled">Screen capture permission was not granted; recognition didn\'t start</string>
 </resources>
