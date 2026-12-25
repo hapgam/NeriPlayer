@@ -24,12 +24,13 @@ package moe.ouom.neriplayer.ui.viewmodel.tab
  */
 
 import android.content.Context
-import android.widget.Toast
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Immutable
 import moe.ouom.neriplayer.common.locale.LanguageManager
 import moe.ouom.neriplayer.common.logging.logFallback
 import moe.ouom.neriplayer.mod.source.ModTarget
 import moe.ouom.neriplayer.ui.i18n.UiText
+import moe.ouom.neriplayer.ui.feedback.AppFeedback
 import moe.ouom.neriplayer.ui.viewmodel.feedbackText
 import moe.ouom.neriplayer.core.player.persistence.toSongItem
 import android.app.Application
@@ -704,13 +705,17 @@ class ExploreViewModel @JvmOverloads constructor(
     }
 
     /**
-     * 识曲结束时先更新状态（结果弹层像原来一样直接出），再弹一次系统底部 Toast。
-     * Toast 由系统窗口显示在最上层：不要求 NeriPlayer 在前台，切到别的 App / 桌面也能看到结果。
+     * 识曲结束时先更新状态（结果弹层像原来一样直接出），再通过 AppFeedback 弹底部 Toast。
+     * 前台走应用样式化 Toast；切到别的 App / 桌面时走系统 Toast，仍显示在最上层。
      */
     private fun publishRecognitionResult(state: ExploreRecognitionState) {
         _uiState.value = _uiState.value.copy(recognition = state)
         val message = recognitionToastMessage(state)
-        Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+        AppFeedback.showToast(
+            context = app,
+            message = message,
+            duration = SnackbarDuration.Long,
+        )
     }
 
     private fun recognitionToastMessage(state: ExploreRecognitionState): String {
