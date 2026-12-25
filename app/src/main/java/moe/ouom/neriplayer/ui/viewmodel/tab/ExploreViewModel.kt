@@ -566,9 +566,10 @@ class ExploreViewModel @JvmOverloads constructor(
     /**
      * 听歌识曲入口。
      *
-     * 结果只写入独立的 [ExploreUiState.recognition] 状态并用底部弹层展示：搜索页结果区
-     * 由外部 hoist 的 searchQuery 防抖驱动（LaunchedEffect 会周期性调用 [search] 覆盖
-     * searchItems），把识曲结果塞进搜索管线会被它冲掉，因此两套状态刻意分离。
+     * 结果只写入独立的 [ExploreUiState.recognition] 状态：搜索框下方以一行状态条显示
+     * 进行中 / 成功 / 失败，用户点“查看”才打开结果弹层。搜索页结果区由外部 hoist 的
+     * searchQuery 防抖驱动（LaunchedEffect 会周期性调用 [search] 覆盖 searchItems），
+     * 把识曲结果塞进搜索管线会被它冲掉，因此两套状态刻意分离。
      */
     fun recognize() {
         startRecognition("mic") { recognizer.recognizeFromMicrophone() }
@@ -684,11 +685,28 @@ class ExploreViewModel @JvmOverloads constructor(
         )
     }
 
-    /** 关闭识曲弹层；进行中不允许误关（录音协程还在跑） */
+    /** 收起结果弹层但保留下方识别状态条，可再次点开；进行中不允许误关（录音协程还在跑） */
     fun dismissRecognition() {
-        if (_uiState.value.recognition.inProgress) return
-        recognizeJob?.cancel()
-        _uiState.value = _uiState.value.copy(recognition = ExploreRecognitionState())
+        val current = _uiState.value.recognition
+        if (current.inProgress || !current.resultSheetVisible) return
+        _uiState.value = _uiState.value.copy(recognition = current.copy(resultSheetVisible = false))
+    }
+
+    /** 点搜索框下方的识别状态条时，打开识曲结果 / 重试弹层 */
+    fun showRecognitionResults() {
+        val current = _uiState.value.recognition
+        if (current.phase != RecognitionPhase.Done) return
+        _uiState.value = _uiState.value.copy(recognition = current.copy(resultSheetVisible = true))
+    }
+
+    /** 用户取消了内录屏幕授权；同样在下方状态条给出失败原因 */
+    fun recognizeCaptureDenied() {
+        _uiState.value = _uiState.value.copy(
+            recognition = ExploreRecognitionState(
+                phase = RecognitionPhase.Done,
+                error = app.getString(CoreCommonR.string.explore_recognition_capture_cancelled),
+            ),
+        )
     }
 
     /** 统一搜索入口 */

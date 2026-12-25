@@ -40,12 +40,14 @@ data class ExploreRecognitionState(
     val phase: RecognitionPhase = RecognitionPhase.Idle,
     val error: String? = null,
     val songs: List<SongItem> = emptyList(),
+    /** 只有用户点下方状态条的“查看”才打开结果弹层，识别完成不自动弹 */
+    val resultSheetVisible: Boolean = false,
 ) {
     /** 进行中：禁用重复触发，并把麦克风图标换成进度指示 */
     val inProgress: Boolean
         get() = phase == RecognitionPhase.Recording
 
-    /** 仅结束态、且有结果或有错误时才弹结果层，避免空浮层盖住内容 */
-    val visible: Boolean
-        get() = phase == RecognitionPhase.Done && (songs.isNotEmpty() || error != null)
+    /** 结果弹层仅在识别结束且用户主动点开时显示；识别结束本身只更新下方状态条 */
+    val resultSheetOpen: Boolean
+        get() = phase == RecognitionPhase.Done && resultSheetVisible
 }

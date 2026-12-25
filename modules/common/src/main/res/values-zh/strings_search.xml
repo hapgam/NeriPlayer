@@ -56,4 +56,8 @@
     <string name="explore_recognition_permission_denied">需要麦克风权限才能听歌识曲</string>
     <string name="explore_recognition_play_all">播放全部</string>
     <string name="explore_recognition_timeout">识别超时，请重试</string>
+    <string name="explore_recognition_status_success">识别成功：%1$s — %2$s</string>
+    <string name="explore_recognition_status_success_more">识别成功：%1$s — %2$s（共 %3$d 首）</string>
+    <string name="explore_recognition_status_open">查看</string>
+    <string name="explore_recognition_capture_cancelled">未授权录制屏幕，识曲未开始</string>
 </resources>
